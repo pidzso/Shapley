@@ -1,3 +1,5 @@
+"""Split the Brain Tumor MRI data among the clients and build the common test set."""
+
 import torch
 import numpy as np
 import torch.nn as nn
@@ -6,28 +8,32 @@ import os
 import torchvision
 from torchvision import datasets, transforms
 from torchvision.transforms import ToTensor
-from torch.utils.data import random_split,DataLoader, Subset, TensorDataset,Dataset
+from torch.utils.data import random_split, DataLoader, Subset, TensorDataset, Dataset
 import random
 from collections import defaultdict
 import pathlib
 import matplotlib.pyplot as plt
-#from data_stroke import add_randomized_response_noise
+# from data_stroke import add_randomized_response_noise
 
 
 np.random.seed(42)
 torch.manual_seed(42)
 
-source_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/data/brain/'
+source_dir = (
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/data/brain/"
+)
 source_dir = pathlib.Path(source_dir)
 
 ##transfor for brain data set
-transform_brain = transforms.Compose([
-    transforms.Resize((224, 224)),
-    transforms.RandomHorizontalFlip(),
-    transforms.RandomRotation(10),
-    transforms.ToTensor(),
-    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
-])
+transform_brain = transforms.Compose(
+    [
+        transforms.Resize((224, 224)),
+        transforms.RandomHorizontalFlip(),
+        transforms.RandomRotation(10),
+        transforms.ToTensor(),
+        transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+    ]
+)
 
 
 dataset = torchvision.datasets.ImageFolder(source_dir, transform=transform_brain)
@@ -52,16 +58,18 @@ class set_to_dataset(Dataset):
         return image, label
 
 
-train=set_to_dataset(dataset, train_dataset)
+train = set_to_dataset(dataset, train_dataset)
+
 
 class RandomizedResponseDataset(Dataset):
     """
     Custom dataset wrapper that applies the Randomized Response (RR) mechanism to the labels.
-    
+
     Args:
         dataset (Dataset): Original dataset (e.g., CIFAR-10).
         noise_rate (float): The probability of noise (e.g., 0.5 means 50% chance).
     """
+
     def __init__(self, dataset, noise_rate=0.5):
         self.dataset = dataset
         self.noise_rate = noise_rate
@@ -90,7 +98,7 @@ class RandomizedResponseDataset(Dataset):
         """
         if random.random() < self.noise_rate:
             # With probability (1 - noise_rate), the label is kept unchanged
-            if random.random() < self.noise_rate/(self.num_classes-1): 
+            if random.random() < self.noise_rate / (self.num_classes - 1):
                 new_label = label
                 while new_label == label:
                     new_label = random.choice(range(self.num_classes))
@@ -103,9 +111,9 @@ class RandomizedResponseDataset(Dataset):
             return label
 
 
-def partition_data(dataname, num_clients, alpha=0.5, partition_type='N-IID',seed=42):
+def partition_data(dataname, num_clients, alpha=0.5, partition_type="N-IID", seed=42):
     np.random.seed(seed)
-    if dataname=="BRAIN":
+    if dataname == "BRAIN":
         targets = []
         for _, target in train:
             targets.append(target)
@@ -113,9 +121,11 @@ def partition_data(dataname, num_clients, alpha=0.5, partition_type='N-IID',seed
         num_samples = len(labels)
         num_classes = len(np.unique(labels))
         client_indices = defaultdict(list)
-        
-        if partition_type == 'N-IID':
-            indices_per_class = {c: np.where(labels == c)[0] for c in range(num_classes)}
+
+        if partition_type == "N-IID":
+            indices_per_class = {
+                c: np.where(labels == c)[0] for c in range(num_classes)
+            }
             for c in range(num_classes):
                 np.random.shuffle(indices_per_class[c])
                 num_samples_class = len(indices_per_class[c])
@@ -130,52 +140,64 @@ def partition_data(dataname, num_clients, alpha=0.5, partition_type='N-IID',seed
                     end = start + proportions[i]
                     client_indices[i].extend(indices_per_class[c][start:end])
                     start = end
-        elif partition_type == 'IID':
+        elif partition_type == "IID":
             # IID partitioning: Shuffle and equally distribute data
             indices = np.random.permutation(num_samples)
             samples_per_client = num_samples // num_clients
             for i in range(num_clients):
-                client_indices[i] = indices[i * samples_per_client: (i + 1) * samples_per_client].tolist()
+                client_indices[i] = indices[
+                    i * samples_per_client : (i + 1) * samples_per_client
+                ].tolist()
     else:
         raise ValueError("Not support data set")
     return client_indices
 
 
-def data_for_clients_brain(data_name, num_clients, alpha=0.5, partition_type='N-IID'):
-    client_partitions= partition_data(data_name, num_clients, alpha, partition_type=partition_type)
+def data_for_clients_brain(data_name, num_clients, alpha=0.5, partition_type="N-IID"):
+    client_partitions = partition_data(
+        data_name, num_clients, alpha, partition_type=partition_type
+    )
     client_data = {}
-    
-    if partition_type=="N-IID":
+
+    if partition_type == "N-IID":
         for client, indices in client_partitions.items():
-            client_datos=Subset(train,indices)
-            cl_datos=set_to_dataset(train,client_datos)
+            client_datos = Subset(train, indices)
+            cl_datos = set_to_dataset(train, client_datos)
             train_size_client = int(0.8 * len(cl_datos))  # 80% for training
-            test_size_client = len(cl_datos) - train_size_client 
-            entrenar, probar= random_split(cl_datos,[train_size_client,test_size_client])
-            train_loader = DataLoader(entrenar,batch_size=32, shuffle=True)
-            test_loader = DataLoader(probar,batch_size=32, shuffle=True)
-            client_data[client] = {"train_loader": train_loader, "test_loader": test_loader}
-    elif partition_type=="IID":
-        noise_levels = [(i+1)/(num_clients+1) for i in range(num_clients)]
+            test_size_client = len(cl_datos) - train_size_client
+            entrenar, probar = random_split(
+                cl_datos, [train_size_client, test_size_client]
+            )
+            train_loader = DataLoader(entrenar, batch_size=32, shuffle=True)
+            test_loader = DataLoader(probar, batch_size=32, shuffle=True)
+            client_data[client] = {
+                "train_loader": train_loader,
+                "test_loader": test_loader,
+            }
+    elif partition_type == "IID":
+        noise_levels = [(i + 1) / (num_clients + 1) for i in range(num_clients)]
         for client, indices in client_partitions.items():
-            client_datos=Subset(train,indices)
-            cl_datos=set_to_dataset(train,client_datos)
-            noisy_cliente=RandomizedResponseDataset(cl_datos,noise_rate=noise_levels[client])
+            client_datos = Subset(train, indices)
+            cl_datos = set_to_dataset(train, client_datos)
+            noisy_cliente = RandomizedResponseDataset(
+                cl_datos, noise_rate=noise_levels[client]
+            )
             train_size_client = int(0.8 * len(noisy_cliente))  # 80% for training
-            test_size_client = len(noisy_cliente) - train_size_client 
-            entrenar, probar= random_split(noisy_cliente,[train_size_client,test_size_client])
-            train_loader = DataLoader(entrenar,batch_size=32, shuffle=True)
-            test_loader = DataLoader(probar,batch_size=32, shuffle=True)
-            client_data[client] = {"train_loader": train_loader, "test_loader": test_loader}
-    
+            test_size_client = len(noisy_cliente) - train_size_client
+            entrenar, probar = random_split(
+                noisy_cliente, [train_size_client, test_size_client]
+            )
+            train_loader = DataLoader(entrenar, batch_size=32, shuffle=True)
+            test_loader = DataLoader(probar, batch_size=32, shuffle=True)
+            client_data[client] = {
+                "train_loader": train_loader,
+                "test_loader": test_loader,
+            }
+
     return client_data
 
 
 def commun_test_set_brain():
-    test=set_to_dataset(dataset, test_dataset)
+    test = set_to_dataset(dataset, test_dataset)
     test_loader = DataLoader(test, batch_size=32, shuffle=False)
     return test_loader
-
-
-
-    

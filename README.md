@@ -1,47 +1,43 @@
-# Shapley
-Privacy-Preserving Contribution Evaluation
+# Privacy-Preserving Contribution Evaluation
 
-The code is in the folder code_for_ppce
+Code for comparing the Shapley value of the participants of a federated learning task with a privacy-preserving contribution score (PPCE). The Shapley value needs the model accuracy of every coalition of participants, which reveals much about each participant's data; PPCE adds up four scores that need only a few coalitions: include-one-in, leave-one-out, include-everybody-else-in and leave-everybody-else-out. The experiments measure how closely the two scores agree (normalised least-squares error and Spearman, Pearson and Kendall correlations).
 
-The file to run is the one call games.py
+By Balázs Pejó and Delio Jaramillo Velez.
 
-#results from running the file games.py
-At the end of this file you can change the number of clients, alpha (NIID or more IID), global iterations, and fed iteratitions. 
-the function simulation_global_iter() will save the plots for each one of the case in folders like f'./PLOTS/{self.dataset_name}/{self.num_clients}clients({self.alpha})'. 
-(that you might to create them). From those plots we get the means and stds for each metric. It also will same the result in the files .log through loggers
+## Contents
 
-#About the data 
-The brain data set can be obtain from : https://www.kaggle.com/datasets/masoudnickparvar/brain-tumor-mri-dataset 
-once download the dataset, you need to rewrite the path in the file data_partition.py in the entry source_dir at the begging of the file (the paths for mnist, cifar are also there, but need only brain data). To this file to be run we need, torch, torchvision. 
+| Path | What it is |
+|---|---|
+| `federated/games.py` | The experiments: runs the federation for every coalition, computes the Shapley value and PPCE, and logs and plots the results. The experiment configurations are at the end of the file. |
+| `federated/client_fed.py` | The client and federation classes. |
+| `federated/data_partition.py` | Splits the Brain Tumor MRI data among the clients (Dirichlet non-IID or IID) and builds the common test set; also a randomized-response label wrapper. |
+| `federated/data_breast.py` | The same for the scikit-learn breast cancer dataset. |
+| `federated/modelos.py` | Models: CNNs, MLP, logistic regression. |
+| `federated/utils.py` | Shapley value, PPCE, error and correlation measures, plots. |
+| `federated/loggers.py` | Logging helper. |
+| `simulation/pershap.py` | Shapley value and PPCE on simulated games, without training. |
 
-The file for  breast cancer data set (data_breast.py) is much simpler, you might not even will run it.
+## Requirements
 
-#About the models
-I think I do not need specify things about the file modelos.py
+Python 3 with the packages in `requirements.txt` (`pip install -r requirements.txt`). The device (CUDA, MPS or CPU) is set at the top of `federated/games.py` and `federated/client_fed.py`.
 
-#About Clients and federation 
-In the file client_fed.py are the classes for the clients and the federation. As long we stay with model_type="CNN_brain", and data_name=BRAIN, I think it is okey.
+Data: the [Brain Tumor MRI dataset](https://www.kaggle.com/datasets/masoudnickparvar/brain-tumor-mri-dataset) from Kaggle, unpacked into `data/brain/` at the top of the repository.
 
-#package.
-you will need: torch, matplotlib, torchvision, numpy, tqdm , logging, sklearn, scipy, seaborn
+## Running
 
-#device
-at the begiinig of the files games.py and client_fed.py you need to set the device to use (i.e. mps, cuda, ....) 
+From the `federated` folder:
 
-#utils
-the file utils.py contains the functions to compute the sv, ppce, make the plots, compute the correlation coeficients
+```
+python games.py --num 0
+```
 
-####To be run on the games.py file (change this configuration at the of the file)
+`--num` picks one of the experiment configurations in `games.py` (model, dataset, number of clients, partition, Dirichlet alpha, global and federated iterations, local epochs). Results go to `RESULTS/`.
 
-The cases or resutls for the brain cancer data set we are missing are 
+## Related publications
 
-(num_cli,alpha,iter_global,iter_fed)\in {(6,0.5,10,15),(6,0.5,10,5),(9,0.5,10,10)}
+- Balázs Pejó, Delio Jaramillo Velez: "Inferring Contributions in Privacy-Preserving Federated Learning", ERCIM News 140, 2025.
+- Delio Jaramillo-Velez, Gergely Biczók, Alexandre Graell i Amat, Balázs Pejó: "Beyond Leave-One-Out: Private and Robust Contribution Evaluation in Federated Learning", Intelligent Systems with Applications, 2026. Its code: [Fair_Private_Contribution_Evaluation](https://github.com/Delio090418/Fair_Private_Contribution_Evaluation).
 
-We mention on the experiment setup that we add gaussian noise to the IID case, but I think we can just increase the parameter alpha in the direchtle partition 
-and run the cases in the tables of the overleaf file for the IID case. 
+## Licence
 
-
-
-
-
-
+MIT, see `LICENSE`.
