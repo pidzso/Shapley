@@ -15,5 +15,6 @@ Thumbs.db
 # Datasets and experiment outputs
 data/
 RESULTS/
+RESULTS_cosine_sv/
 PLOTS/
 *.log
